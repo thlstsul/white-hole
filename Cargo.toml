@@ -21,9 +21,9 @@ edition = "2024"
 
 [workspace.dependencies]
 error_set = "0.9.2"
-log = "0.4.34"
+log = "0.4.35"
 reqwest = "0.13.5"
-scc = "3.8.8"
+scc = "3.9.3"
 serde_json = "1"
 time = "0.3.55"
 
@@ -34,9 +34,9 @@ version = "1"
 [dependencies]
 dioxus-logger = "0.7"
 encoding = "0.2.33"
-futures-util = "0.3.32"
-http = "1.4.0"
-mime = "0.3.17"
+futures-util = "0.3.34"
+http = "1.5.0"
+mime = "0.3.18"
 
 [dependencies.dioxus]
 features = ["web"]
