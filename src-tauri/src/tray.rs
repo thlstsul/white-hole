@@ -264,6 +264,19 @@ async fn refresh_progress(
     let Some(entry) = items.get_mut(&stats.task_id) else {
         return;
     };
+    // 名称纠偏：真实文件名在探测响应头（Content-Disposition）到达后才由下载器解析，
+    // 且解析完成不发布任何事件；若菜单缓存的还是 URL 末段等回退名，借每次进度刷新
+    // 用权威文件名纠正一次，避免菜单永久显示与落盘文件不一致的名称。
+    // 解析出的名称与缓存一致（或尚未解析出，返回 None）时无副作用。
+    if let Some(resolved) = manager.get_task_filename(&stats.task_id).await
+        && resolved != entry.name
+    {
+        entry.name = resolved.clone();
+        // 同步缓存行，保证下一次 refresh_tray 的签名比较与 tooltip 基于最新名称
+        if let Some(row) = last_rows.iter_mut().find(|r| r.task_id == stats.task_id) {
+            row.name = resolved;
+        }
+    }
     // 名称从缓存读取：set_text 是整体替换行文本，若用空名会把文件名刷掉
     let name = entry.name.clone();
     let line = format_task_line(&TrayRow {
