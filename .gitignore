@@ -3,7 +3,7 @@
 /node_modules
 /.cargo
 /assets/tailwind.css
-99999999999999_insert_public_suffix.sql
+src-tauri/assets/public_suffix_list.dat
 darkreader.js
 /.trae/
 /docs/

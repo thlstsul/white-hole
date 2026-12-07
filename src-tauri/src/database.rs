@@ -1,10 +1,7 @@
 use std::sync::{Arc, OnceLock};
 
-use log::error;
 use sqlx::{
     SqlitePool,
-    migrate::MigrateError,
-    query,
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
 };
 use tauri::{App, Manager as _, async_runtime::Mutex};
@@ -34,29 +31,7 @@ impl Database {
 
         let pool = SqlitePoolOptions::new().connect_with(options).await?;
 
-        if let Err(MigrateError::VersionMismatch(version)) =
-            sqlx::migrate!("../migrations").run(&pool).await
-        {
-            let migrator = sqlx::migrate!("../migrations");
-            if let Some(checksum) = migrator
-                .iter()
-                .find(|m| m.version == version)
-                .map(|m| m.checksum.clone())
-            {
-                // 动态生成的迁移（如 99999999999999_insert_public_suffix.sql）内容
-                // 会随内置 PSL 列表更新，本地记录的旧 checksum 与新定义不符即触发
-                // VersionMismatch：重置为当前定义的 checksum 后重跑，避免误报篡改
-                if let Err(e) = query("update _sqlx_migrations set checksum = ? where version = ?")
-                    .bind(checksum.into_owned())
-                    .bind(version)
-                    .execute(&pool)
-                    .await
-                {
-                    error!("重置 sqlx migrations 失败：{e}");
-                }
-            }
-            migrator.run(&pool).await?;
-        }
+        sqlx::migrate!("../migrations").run(&pool).await?;
 
         Ok(Self {
             storage: Arc::new(pool),

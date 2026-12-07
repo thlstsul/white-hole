@@ -5,6 +5,10 @@ use sqlx::{Error, SqlitePool, sqlite::SqliteQueryResult};
 
 use crate::error::{GetPublicSuffixError, SyncPublicSuffixError};
 
+/// 编译期内嵌的 PSL 数据（release 构建时由 build.rs 更新），
+/// 用于首次启动或离线时兜底，避免表为空
+const SEED: &str = include_str!("../assets/public_suffix_list.dat");
+
 #[once(ttl_secs = 90000, sync_writes = true)]
 pub async fn get_public_suffix_cached(pool: &SqlitePool) -> Result<List, GetPublicSuffixError> {
     let content = get_public_suffix(pool, false).await?;
@@ -16,10 +20,25 @@ pub async fn sync_public_suffix(pool: &SqlitePool) -> Result<(), SyncPublicSuffi
         return Ok(());
     }
 
-    let content: String = get("https://publicsuffix.org/list/public_suffix_list.dat")
-        .await?
-        .text()
-        .await?;
+    // 空占位种子（构建时下载失败的占位文件）不落库，避免空内容
+    // 短路后续播种逻辑并占用当日刷新窗口
+    if get_public_suffix(pool, false).await.is_err() && !SEED.trim().is_empty() {
+        update_public_suffix(pool, SEED).await?;
+    }
+
+    let content: String = match get("https://publicsuffix.org/list/public_suffix_list.dat").await {
+        Ok(resp) => match resp.text().await {
+            Ok(content) => content,
+            Err(e) => {
+                log::error!("刷新 public suffix 失败：{e}");
+                return Ok(());
+            }
+        },
+        Err(e) => {
+            log::error!("刷新 public suffix 失败：{e}");
+            return Ok(());
+        }
+    };
 
     update_public_suffix(pool, &content).await?;
 
