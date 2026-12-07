@@ -1,4 +1,11 @@
-use std::{env::var, error::Error, fs::OpenOptions, io::Write as _, thread};
+use std::{
+    env::var,
+    error::Error,
+    fs::{self, OpenOptions},
+    io::Write as _,
+    path::Path,
+    thread,
+};
 
 use reqwest::blocking::get;
 use tauri_build::{Attributes, WindowsAttributes, build, try_build};
@@ -14,11 +21,10 @@ fn main() {
         println!("cargo:rerun-if-changed=./");
     } else {
         // 数据文件已被 gitignore：不存在时下载，失败则退回空占位保证 include_str! 可编译
-        if !std::path::Path::new("assets/public_suffix_list.dat").exists()
-            && download_public_suffix().is_err()
+        if !Path::new("assets/public_suffix_list.dat").exists() && download_public_suffix().is_err()
         {
-            std::fs::create_dir_all("assets").expect("创建 assets 目录失败");
-            std::fs::write("assets/public_suffix_list.dat", "")
+            fs::create_dir_all("assets").expect("创建 assets 目录失败");
+            fs::write("assets/public_suffix_list.dat", "")
                 .expect("创建 public_suffix_list.dat 占位文件失败");
         }
     }
@@ -68,7 +74,7 @@ fn download_public_suffix() -> Result<(), Box<dyn Error>> {
     let public_suffix: String =
         get("https://publicsuffix.org/list/public_suffix_list.dat")?.text()?;
 
-    std::fs::create_dir_all("assets")?;
+    fs::create_dir_all("assets")?;
     let mut dat_file = OpenOptions::new()
         .write(true)
         .create(true)
