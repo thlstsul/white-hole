@@ -6,7 +6,10 @@ use sqlx::{
 };
 use tauri::{App, Manager as _, async_runtime::Mutex};
 
-use crate::error::{DatabaseError, FrameworkError, SetupError};
+use crate::{
+    error::{DatabaseError, FrameworkError, SetupError},
+    public_suffix::seed_memory_pool,
+};
 
 pub const DB_NAME: &str = "white-hole.db";
 pub static DB_PATH: OnceLock<String> = OnceLock::new();
@@ -53,6 +56,7 @@ impl Database {
             .connect("sqlite::memory:")
             .await?;
         sqlx::migrate!("../migrations").run(&pool).await?;
+        seed_memory_pool(&pool, &self.storage).await?;
         let mut memory = self.memory.lock().await;
         *memory = Some(Arc::new(pool));
         Ok(())

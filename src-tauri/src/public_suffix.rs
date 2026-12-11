@@ -45,6 +45,21 @@ pub async fn sync_public_suffix(pool: &SqlitePool) -> Result<(), SyncPublicSuffi
     Ok(())
 }
 
+/// 无痕内存库播种：从持久库拷贝 public suffix 数据，持久库尚无数据时
+/// （首次启动同步任务未跑完）用编译期内嵌种子兜底，避免内存库空表
+/// 导致无痕模式下关键词被误判为搜索
+pub async fn seed_memory_pool(memory: &SqlitePool, storage: &SqlitePool) -> Result<(), Error> {
+    let content = match get_public_suffix(storage, false).await {
+        Ok(content) => content,
+        // 持久库确无数据（首次启动同步任务未跑完）时用编译期内嵌种子兜底；
+        // 其他错误原样传播，避免瞬时 DB 故障被误判为空表
+        Err(Error::RowNotFound) if !SEED.trim().is_empty() => SEED.to_string(),
+        Err(e) => return Err(e),
+    };
+    update_public_suffix(memory, &content).await?;
+    Ok(())
+}
+
 pub async fn get_public_suffix(pool: &SqlitePool, must_today: bool) -> Result<String, Error> {
     if must_today {
         sqlx::query_scalar!(
